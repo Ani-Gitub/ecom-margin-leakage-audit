@@ -1,0 +1,53 @@
+﻿currency:
+  code: USD
+  symbol: "$"
+  decimals: 2
+  excel_format: "$#,##0.00"
+
+payment_modes:
+  Prepaid:
+    gateway_fee_pct: 0.024
+    fixed_fee_usd: 0.30
+    cod_handling_fee_usd: 0.00
+    rto_bias: -0.06
+  COD:
+    gateway_fee_pct: 0.000
+    fixed_fee_usd: 0.00
+    cod_handling_fee_usd: 2.50
+    rto_bias: 0.14
+
+shipping_zones:
+  Zone_A:
+    forward_cost_usd: 4.50
+    rto_multiplier: 1.85
+    base_return_rate: 0.07
+  Zone_B:
+    forward_cost_usd: 6.25
+    rto_multiplier: 1.95
+    base_return_rate: 0.10
+  Zone_C:
+    forward_cost_usd: 8.50
+    rto_multiplier: 2.10
+    base_return_rate: 0.15
+  Zone_D:
+    forward_cost_usd: 11.00
+    rto_multiplier: 2.25
+    base_return_rate: 0.21
+  Zone_E:
+    forward_cost_usd: 13.75
+    rto_multiplier: 2.40
+    base_return_rate: 0.26
+
+return_economics:
+  customer_return_shipping_multiplier: 1.25
+  default_restock_writeoff_pct: 0.35
+  reason_writeoff_overrides:
+    Damaged: 0.85
+    RTO_Refused: 0.45
+    Size_Fit: 0.20
+    Changed_Mind: 0.15
+
+quadrant_thresholds:
+  min_net_units_high_volume: 250
+  min_contribution_margin_pct: 0.12
+  margin_trap_floor_pct: 0.00
