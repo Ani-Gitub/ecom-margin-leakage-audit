@@ -1,0 +1,16 @@
+-- D2C E-Commerce True Net-Margin & Return-Leakage Analyzer
+-- Core DAX Measures (USD-denominated, bound to analytics views)
+
+Net Realized Revenue USD = SUM(v_order_economics[net_realized_revenue_usd])
+
+Total Leakage USD = SUM(v_order_economics[total_leakage_usd])
+
+Contribution Margin USD = SUM(v_order_economics[contribution_margin_usd])
+
+Contribution Margin % = DIVIDE([Contribution Margin USD], [Net Realized Revenue USD], 0)
+
+Return & RTO Rate % = DIVIDE(CALCULATE(COUNTROWS(v_order_economics), v_order_economics[order_status] IN {"Returned", "RTO"}), COUNTROWS(v_order_economics), 0)
+
+Net Profit After Ads USD = SUM(v_channel_category_profitability[net_profit_after_ads_usd])
+
+MER Ratio = DIVIDE(SUM(v_channel_category_profitability[net_realized_revenue_usd]), SUM(v_channel_category_profitability[ad_spend_usd]), 0)
