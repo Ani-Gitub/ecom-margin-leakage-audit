@@ -61,11 +61,18 @@ def write_df_sheet(ws, title: str, df: pd.DataFrame) -> None:
                 cell.number_format = "0.0%"
                 cell.alignment = Alignment(horizontal="right")
             elif col_name == "quadrant_tag":
+                quadrant_colors = {
+                    "Star_SKU": teal,              # 1F6F6B
+                    "High_Margin_Niche": "2B6CB0", # steel blue
+                    "Volume_Drain": "B7791F",      # muted amber
+                    "Bleeder_SKU": crimson,        # 9B2C2C
+                    "Unclassified": "627D98",      # slate
+                }
                 cell.font = Font(
                     name="Calibri",
                     size=10,
                     bold=True,
-                    color=teal if val == "Star_SKU" else crimson,
+                    color=quadrant_colors.get(str(val), crimson),
                 )
                 cell.alignment = Alignment(horizontal="center")
 

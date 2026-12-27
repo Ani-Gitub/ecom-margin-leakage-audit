@@ -1,3 +1,4 @@
+
 CREATE OR REPLACE VIEW analytics.v_order_economics AS
 WITH return_agg AS (
     SELECT
@@ -60,6 +61,7 @@ FROM analytics.fact_orders o
 LEFT JOIN item_agg i   ON i.order_id = o.order_id
 LEFT JOIN return_agg r ON r.order_id = o.order_id;
 
+
 CREATE OR REPLACE VIEW analytics.v_sku_quadrant_audit AS
 WITH sku_items AS (
     SELECT
@@ -80,68 +82,85 @@ sku_returns AS (
         SUM(writeoff_loss_usd)::NUMERIC(12, 2)                   AS writeoff_loss_usd
     FROM analytics.fact_returns
     GROUP BY sku_id
+),
+sku_metrics AS (
+    SELECT
+        p.sku_id,
+        p.product_name,
+        p.category,
+        p.weight_tier,
+        p.mrp_usd,
+        p.landed_cogs_usd,
+        COALESCE(si.gross_units, 0)                                  AS gross_units,
+        COALESCE(sr.returned_units, 0)                               AS returned_units,
+        (COALESCE(si.gross_units, 0) - COALESCE(sr.returned_units, 0)) AS net_units,
+        CASE
+            WHEN COALESCE(si.gross_units, 0) = 0 THEN 0::NUMERIC
+            ELSE ROUND(COALESCE(sr.returned_units, 0)::NUMERIC / si.gross_units, 4)
+        END                                                          AS return_rate_pct,
+        (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0))::NUMERIC(12, 2) AS net_revenue_usd,
+        COALESCE(si.line_cogs_usd, 0)::NUMERIC(12, 2)                AS cogs_usd,
+        (COALESCE(sr.reverse_shipping_usd, 0) + COALESCE(sr.writeoff_loss_usd, 0))::NUMERIC(12, 2) AS return_leakage_usd,
+        (
+            (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0))
+            - COALESCE(si.line_cogs_usd, 0)
+            - COALESCE(sr.reverse_shipping_usd, 0)
+            - COALESCE(sr.writeoff_loss_usd, 0)
+        )::NUMERIC(12, 2)                                            AS sku_contribution_usd,
+        CASE
+            WHEN (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0)) <= 0 THEN NULL::NUMERIC
+            ELSE ROUND(
+                (
+                    (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0))
+                    - COALESCE(si.line_cogs_usd, 0)
+                    - COALESCE(sr.reverse_shipping_usd, 0)
+                    - COALESCE(sr.writeoff_loss_usd, 0)
+                ) / (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0)),
+                4
+            )
+        END                                                          AS contribution_margin_pct
+    FROM analytics.dim_products p
+    LEFT JOIN sku_items si   ON si.sku_id = p.sku_id
+    LEFT JOIN sku_returns sr ON sr.sku_id = p.sku_id
+),
+thresholds AS (
+    SELECT
+        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY net_units) AS p50_units,
+        0.50::NUMERIC                                          AS margin_floor
+    FROM sku_metrics
+    WHERE net_units IS NOT NULL
+      AND contribution_margin_pct IS NOT NULL
 )
 SELECT
-    p.sku_id,
-    p.product_name,
-    p.category,
-    p.weight_tier,
-    p.mrp_usd,
-    p.landed_cogs_usd,
-    COALESCE(si.gross_units, 0)                                  AS gross_units,
-    COALESCE(sr.returned_units, 0)                               AS returned_units,
-    (COALESCE(si.gross_units, 0) - COALESCE(sr.returned_units, 0)) AS net_units,
+    m.sku_id,
+    m.product_name,
+    m.category,
+    m.weight_tier,
+    m.mrp_usd,
+    m.landed_cogs_usd,
+    m.gross_units,
+    m.returned_units,
+    m.net_units,
+    m.return_rate_pct,
+    m.net_revenue_usd,
+    m.cogs_usd,
+    m.return_leakage_usd,
+    m.sku_contribution_usd,
+    m.contribution_margin_pct,
     CASE
-        WHEN COALESCE(si.gross_units, 0) = 0 THEN 0
-        ELSE ROUND(COALESCE(sr.returned_units, 0)::NUMERIC / si.gross_units, 4)
-    END                                                          AS return_rate_pct,
-    (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0))::NUMERIC(12, 2) AS net_revenue_usd,
-    COALESCE(si.line_cogs_usd, 0)::NUMERIC(12, 2)                AS cogs_usd,
-    (COALESCE(sr.reverse_shipping_usd, 0) + COALESCE(sr.writeoff_loss_usd, 0))::NUMERIC(12, 2) AS return_leakage_usd,
-    (
-        (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0))
-        - COALESCE(si.line_cogs_usd, 0)
-        - COALESCE(sr.reverse_shipping_usd, 0)
-        - COALESCE(sr.writeoff_loss_usd, 0)
-    )::NUMERIC(12, 2)                                            AS sku_contribution_usd,
-    CASE
-        WHEN (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0)) <= 0 THEN 0
-        ELSE ROUND(
-            (
-                (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0))
-                - COALESCE(si.line_cogs_usd, 0)
-                - COALESCE(sr.reverse_shipping_usd, 0)
-                - COALESCE(sr.writeoff_loss_usd, 0)
-            ) / (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0)),
-            4
-        )
-    END                                                          AS contribution_margin_pct,
-    CASE
-        WHEN (COALESCE(si.gross_units, 0) - COALESCE(sr.returned_units, 0)) >= 250
-             AND (
-                 (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0)) > 0
-                 AND (
-                     (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0))
-                     - COALESCE(si.line_cogs_usd, 0)
-                     - COALESCE(sr.reverse_shipping_usd, 0)
-                     - COALESCE(sr.writeoff_loss_usd, 0)
-                 ) / (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0)) >= 0.12
-             ) THEN 'Star_SKU'
-        WHEN (
-                 (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0)) <= 0
-                 OR (
-                     (COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0))
-                     - COALESCE(si.line_cogs_usd, 0)
-                     - COALESCE(sr.reverse_shipping_usd, 0)
-                     - COALESCE(sr.writeoff_loss_usd, 0)
-                 ) / NULLIF((COALESCE(si.gross_merch_usd, 0) - COALESCE(si.line_discount_usd, 0) - COALESCE(sr.refund_usd, 0)), 0) < 0.00
-             ) THEN 'Margin_Trap'
-        WHEN (COALESCE(si.gross_units, 0) - COALESCE(sr.returned_units, 0)) >= 250 THEN 'Volume_Drain'
-        ELSE 'Niche_Watch'
+        WHEN m.net_units IS NULL OR m.contribution_margin_pct IS NULL
+            THEN 'Unclassified'
+        WHEN m.net_units > t.p50_units AND m.contribution_margin_pct >= t.margin_floor
+            THEN 'Star_SKU'
+        WHEN m.net_units <= t.p50_units AND m.contribution_margin_pct >= t.margin_floor
+            THEN 'High_Margin_Niche'
+        WHEN m.net_units > t.p50_units AND m.contribution_margin_pct < t.margin_floor
+            THEN 'Volume_Drain'
+        ELSE 'Bleeder_SKU'
     END                                                          AS quadrant_tag
-FROM analytics.dim_products p
-LEFT JOIN sku_items si   ON si.sku_id = p.sku_id
-LEFT JOIN sku_returns sr ON sr.sku_id = p.sku_id;
+FROM sku_metrics m
+CROSS JOIN thresholds t;
+
 
 CREATE OR REPLACE VIEW analytics.v_payment_zone_leakage AS
 SELECT
@@ -159,6 +178,7 @@ SELECT
     SUM(contribution_margin_usd)::NUMERIC(12, 2)                 AS contribution_margin_usd
 FROM analytics.v_order_economics
 GROUP BY payment_mode, shipping_zone;
+
 
 CREATE OR REPLACE VIEW analytics.v_channel_category_profitability AS
 WITH order_cat AS (
