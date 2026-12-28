@@ -14,7 +14,7 @@ End-to-end portfolio audit pipeline modeling **USD-denominated** D2C unit econom
 
 - **Python 3.13:** `numpy`, `pandas`, `psycopg`, `PyYAML`, `openpyxl`, `pytest`
 - **PostgreSQL 18:** `analytics` star schema, `NUMERIC(12, 2)`, `CHECK` constraints, SQL audit views
-- **Excel:** `outputs/ecom_margin_audit_report.xlsx` (minimalist navy/teal/crimson formatting)
+- **Spreadsheets:** `outputs/ecom_margin_audit_report.xlsx` (minimalist navy/teal/crimson formatting)
 - **Power BI:** 4-page executive suite (12px rounded cards, hairline `#CBD5E1` borders, subtle drop shadows; `dashboard/theme_margin_audit.json` kept at `radius: 6` for legacy slicers/headers with visual overrides in `.pbix`)
 
 ## Repository Structure
