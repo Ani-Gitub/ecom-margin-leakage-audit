@@ -26,7 +26,7 @@ End-to-end portfolio audit pipeline modeling **USD-denominated** D2C unit econom
 - `outputs/ecom_margin_audit_report.xlsx` — Formatted Excel workbook
 - `dashboard/dax_measures.dax` — DAX measures and quadrant gating logic
 - `dashboard/screenshots/` — Exported PNG previews of all four Power BI pages
-- `dashboard/ecom_margin_audit.pbix` & `dashboard/theme_margin_audit.json` — Local Power BI report and theme (currently untracked in Git by choice; keep locally or stage explicitly if publishing)
+- `dashboard/ecom_margin_audit.pbix` & `dashboard/theme_margin_audit.json` — Local Power BI report and theme (currently untracked in Git by choice)
 
 ## Power BI Dashboard Walkthrough
 
